@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PLAYNOVA — Fantasy Rush 2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#38256d,#080c24 75%);color:#fff;font-family:system-ui,Arial}#app{max-width:980px;margin:auto;padding:12px}.top,.hud,.controls{display:flex;justify-content:space-between;align-items:center;gap:8px}.top{margin-bottom:10px}.logo{font-size:clamp(23px,5vw,34px);font-weight:1000;letter-spacing:2px;background:linear-gradient(90deg,#80faff,#f4a3e2,#ffe27a);color:transparent;background-clip:text}.stat{border:1px solid #ffffff40;background:#ffffff18;border-radius:22px;padding:8px 13px;font-weight:900}
+#frame{position:relative;border:2px solid #bd9aff;border-radius:22px;overflow:hidden;box-shadow:0 0 36px #8c58ff70}canvas{width:100%;display:block;touch-action:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;text-align:center;background:#080b25c9}.panel{width:min(100%,550px);padding:22px;border:1px solid #d5baff;border-radius:24px;background:linear-gradient(145deg,#4c2d85f5,#102e62f5);box-shadow:0 18px 60px #0009}h1{font-size:clamp(27px,7vw,46px);line-height:1.05;margin:0 0 9px;background:linear-gradient(90deg,#8ffaff,#efa6ff,#ffe27a);color:transparent;background-clip:text}p{line-height:1.45;color:#f0eaff}.btn{border:0;border-radius:28px;padding:12px 18px;margin:5px;font-weight:950;font-size:15px;color:#171235;background:linear-gradient(90deg,#7af5ff,#dca1ff,#ffe27a);box-shadow:0 4px 0 #6448a8;cursor:pointer}.btn.alt{background:linear-gradient(90deg,#ff8fc9,#ffc36e)}.hud{flex-wrap:wrap;padding:10px 3px;color:#f0eaff;font-size:14px;font-weight:750}.controls{margin-top:3px}.group{display:flex;gap:9px}.ctrl{width:64px;height:56px;border:1px solid #cbbaff88;border-radius:17px;background:linear-gradient(145deg,#6046a9,#201b55);color:white;font-size:24px;font-weight:900;touch-action:none;box-shadow:0 4px 0 #120f38}.ctrl:active{transform:translateY(3px)}.hint{text-align:center;color:#c9c1ed;font-size:12px;margin:8px 0}
+</style></head><body><div id="app">
+<div class="top"><div class="logo">✦ PLAYNOVA</div><div class="stat">💎 <span id="coins">0</span>　🏆 <span id="wins">0</span></div></div>
+<div id="frame"><canvas id="game" width="960" height="600"></canvas><div id="overlay"><div class="panel"><h1>FANTASY RUSH</h1><p>Two exciting challenges. Run through magical worlds, collect gems, dodge obstacles, then choose a car and race rival heroes!</p><button class="btn" id="adventure">🏃 ADVENTURE MODE</button><button class="btn alt" id="racing">🏎️ RACING MODE</button><p style="font-size:12px">PLAYNOVA ORIGINAL GAME</p></div></div></div>
+<div class="hud"><span id="mode">Choose a mode</span><span id="mission">Complete your challenge!</span><span id="hearts">❤️❤️❤️</span></div>
+<div class="controls"><div class="group"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="group"><button class="ctrl" id="slide">▼</button><button class="ctrl" id="jump">⬆</button></div></div><div class="hint">Move ◀ ▶ · Jump ⬆ / SPACE · Slide ▼ / SHIFT · Swipe on screen</div>
+</div>
+<script>
+const cv=document.getElementById('game'),c=cv.getContext('2d'),W=960,H=600,$=id=>document.getElementById(id);
+let mode='run',active=false,t=0,totalCoins=0,wins=0,gems=0,lives=3,lane=1,targetLane=1,jump=0,slide=0,face='happy',obstacles=[],tokens=[],rivals=[],car=0,keys={},hitAnim=0,finish=0;
+const carNames=['NEON GT','ROCKET BUGGY','CRYSTAL RACER'],carColors=['#ff4d9d','#36e7f4','#ffd34d'];
+function panel(title,desc,buttons){active=false;$('overlay').style.display='flex';$('overlay').innerHTML=`<div class="panel"><h1>${title}</h1><p>${desc}</p>${buttons}</div>`}
+function menu(){panel('FANTASY RUSH','Choose your challenge and become a PlayNova champion.',`<button class="btn" onclick="startRun()">🏃 ADVENTURE MODE</button><button class="btn alt" onclick="garage()">🏎️ RACING MODE</button>`)}
+function reset(m){mode=m;active=true;t=0;gems=0;lives=3;lane=1;targetLane=1;jump=0;slide=0;face='happy';obstacles=[];tokens=[];rivals=[];hitAnim=0;finish=0;$('hearts').textContent='❤️❤️❤️';$('overlay').style.display='none'}
+function startRun(){reset('run');$('mode').textContent='🏃 ADVENTURE';$('mission').textContent='Collect 20 gems to unlock racing!';loop()}
+function garage(){panel('CHOOSE YOUR RIDE','Pick your car. Each racer has a unique style!',`<div>${carNames.map((n,i)=>`<button class="btn" onclick="startRace(${i})">${['🏎️','🚙','🚗'][i]} ${n}</button>`).join('')}</div><button class="btn alt" onclick="menu()">BACK</button>`)}
+function startRace(i){car=i;reset('race');$('mode').textContent='🏁 RACE — '+carNames[i];$('mission').textContent='Beat the rival heroes!';rivals=[{lane:0,z:.25,color:'#ffd04c',name:'BOLT'},{lane:2,z:.55,color:'#bd8cff',name:'NOVA'}];loop()}
+function rr(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function poly(a,col){c.fillStyle=col;c.beginPath();a.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fill()}
+function roadX(l,z){return 480+(l-1)*(115+z*70)}
+function roadY(z){return 175+z*430}
+function scenery(){let sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,mode==='race'?'#152967':'#8d80f4');sky.addColorStop(.5,mode==='race'?'#247f9c':'#ff9fd3');sky.addColorStop(1,'#16133f');c.fillStyle=sky;c.fillRect(0,0,W,H);
+ for(let i=0;i<10;i++){let xx=(i*143-t*1.1%1430+1430)%1430-150,hh=90+(i%4)*32;poly([[xx,330-hh],[xx+38,330-hh-40],[xx+78,330-hh],[xx+78,350],[xx,350]],i%2?'#7354bc99':'#35c7d099');rr(xx+30,330-hh-20,17,28,7,'#ffe6ff99')}
+ for(let i=0;i<38;i++){c.fillStyle=i%3?'#ffffff99':'#fff18b';c.beginPath();c.arc((i*89+t*.3)%W,(i*47)%310,1.5+i%3,0,7);c.fill()}
+ poly([[350,175],[610,175],[940,600],[20,600]],mode==='race'?'#252946':'#8b3b84');poly([[380,175],[580,175],[840,600],[120,600]],mode==='race'?'#353b62':'#b94d9d');
+ c.strokeStyle='#fff1ff99';c.lineWidth=5;c.beginPath();c.moveTo(350,175);c.lineTo(20,600);c.moveTo(610,175);c.lineTo(940,600);c.stroke();
+ for(let z=0;z<8;z++){let y=205+((z*70+t*7)%390),w=2+(y-175)*.024;c.fillStyle='#fff9';c.fillRect(480-w,y,w*2,Math.max(3,w*2))}
+}
+function coin(x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.shadowColor='#ffe65a';c.shadowBlur=18;c.fillStyle='#ffb91f';c.beginPath();c.ellipse(0,0,12,17,0,0,7);c.fill();c.shadowBlur=0;c.strokeStyle='#fff08b';c.lineWidth=3;c.stroke();c.fillStyle='#fff4ad';c.font='bold 17px system-ui';c.textAlign='center';c.fillText('★',0,6);c.restore()}
+function hero(x,y,s,expression='happy',shirt='#27d9eb',running=true){c.save();c.translate(x,y);c.scale(s,s);
+ c.fillStyle='#090b2a66';c.beginPath();c.ellipse(0,8,34,10,0,0,7);c.fill();let leg=Math.sin(t*.34)*10*(running?1:0);
+ rr(-21,18+leg,16,40,7,'#2665d8');rr(5,18-leg,16,40,7,'#194db5');rr(-28,53+leg,28,13,7,'#fff');rr(0,53-leg,28,13,7,'#fff');
+ rr(-29,-38,58,62,16,shirt);rr(-44,-30+leg*.25,16,38,8,'#ffd0a5');rr(28,-30-leg*.25,16,38,8,'#ffd0a5');rr(-10,-51,20,18,6,'#eaa879');
+ rr(-32,-109,64,64,21,'#f4bd91');rr(-35,-118,70,27,14,'#56318d');c.fillStyle='#56318d';c.beginPath();c.arc(-18,-111,17,0,7);c.arc(5,-121,21,0,7);c.arc(25,-110,15,0,7);c.fill();
+ c.fillStyle='#f4bd91';c.beginPath();c.arc(-35,-82,8,0,7);c.arc(35,-82,8,0,7);c.fill();
+ c.fillStyle='#fff';c.beginPath();c.ellipse(-12,-86,9,12,0,0,7);c.ellipse(13,-86,9,12,0,0,7);c.fill();c.fillStyle='#202044';c.beginPath();c.arc(-10,-85,4,0,7);c.arc(15,-85,4,0,7);c.fill();
+ c.strokeStyle='#56318d';c.lineWidth=3;c.beginPath();c.moveTo(-21,-100);c.lineTo(-5,-103);c.moveTo(5,-103);c.lineTo(21,-100);c.stroke();
+ c.strokeStyle='#9b3453';c.lineWidth=3;c.beginPath();if(expression==='dizzy'){c.arc(0,-66,9,0,7)}else if(expression==='surprised'){c.arc(0,-66,7,0,7)}else{c.arc(0,-72,13,.1,Math.PI-.1)}c.stroke();
+ c.fillStyle='#ff8e9f99';c.beginPath();c.arc(-23,-72,6,0,7);c.arc(23,-72,6,0,7);c.fill();c.restore()}
+function carDraw(x,y,s,color,tilt=0){c.save();c.translate(x,y);c.rotate(tilt);c.scale(s,s);c.shadowColor=color;c.shadowBlur=18;rr(-48,-31,96,64,20,color);rr(-30,-55,60,37,15,'#b5f3ff');rr(-23,-50,46,27,10,'#344b83');c.shadowBlur=0;rr(-43,17,23,16,6,'#151326');rr(20,17,23,16,6,'#151326');rr(-44,-13,13,9,4,'#fff6b1');rr(31,-13,13,9,4,'#fff6b1');rr(-15,27,30,7,3,'#fff');c.restore()}
+function spawn(){if(t%64===0)obstacles.push({lane:Math.floor(Math.random()*3),z:0,type:Math.random()<.5?'crate':'bar'});if(t%24===0)tokens.push({lane:Math.floor(Math.random()*3),z:0,got:false})}
+function draw(){scenery();if(mode==='run'){
+ tokens.forEach(o=>{if(!o.got)coin(roadX(o.lane,o.z),roadY(o.z),.35+o.z*.9)});
+ obstacles.forEach(o=>{let z=o.z,x=roadX(o.lane,z),y=roadY(z),s=.35+z*.85;if(o.type==='crate'){rr(x-25*s,y-27*s,50*s,48*s,7*s,'#7544d8');rr(x-18*s,y-20*s,36*s,8*s,4*s,'#e8c5ff')}else{rr(x-44*s,y-42*s,88*s,18*s,7*s,'#ff477f');rr(x-44*s,y-42*s,10*s,36*s,4*s,'#ffe7f7');rr(x+34*s,y-42*s,10*s,36*s,4*s,'#ffe7f7')}});
+ let hx=roadX(lane,1);if(hitAnim>0){c.save();c.translate(hx,485);c.rotate(Math.min(1,hitAnim/28)*Math.PI/2);hero(0,0,1.12,'dizzy','#ff8bcb',false);c.restore()}else hero(hx,465-jump,1.12,face,'#27d9eb',true);
+ }else{
+ for(let i=0;i<3;i++){let x=roadX(i,.65);c.fillStyle='#fff';c.fillRect(x-3,140,6,160);for(let a=0;a<4;a++)for(let b=0;b<4;b++){c.fillStyle=(a+b)%2?'#222':'#fff';c.fillRect(x-3+(a%2)*12,140+b*12,12,12)}}
+ rivals.forEach((r,i)=>{let y=roadY(r.z);carDraw(roadX(r.lane,r.z),y,.45+r.z*.55,r.color,Math.sin(t*.05+i)*.03);hero(roadX(r.lane,r.z),y-36,.34+r.z*.43,'happy',i?'#bd8cff':'#ffca4d',true)});
+ carDraw(roadX(lane,1),475,1.22,carColors[car],Math.sin(t*.07)*.025);c.fillStyle='#fff';c.font='900 28px system-ui';c.textAlign='center';c.fillText('FINISH LINE',480,65);c.textAlign='left';
+ }
+ if(hitAnim>0)hitAnim--;if(mode==='run'&&jump>0)jump=Math.max(0,jump-8);if(mode==='run'&&slide>0)slide--;
+}
+function crash(){if(hitAnim>0)return;lives--;hitAnim=28;$('hearts').textContent='❤️'.repeat(lives);if(lives<=0){setTimeout(()=>panel('FACE PLANT! 😵','What a funny wipeout! Your hero landed face-first. Ready to try again?',`<button class="btn" onclick="startRun()">TRY AGAIN</button><button class="btn alt" onclick="menu()">MAIN MENU</button>`),450)}}
+function loop(){if(!active)return;t++;
+ if(mode==='run'){spawn();lane+=(targetLane-lane)*.25;obstacles.forEach(o=>o.z+=.009);tokens.forEach(o=>o.z+=.009);
+ obstacles.forEach(o=>{if(o.z>.84&&o.z<.91&&o.lane===targetLane&&jump<22&&slide===0){o.z=1.2;crash()}});
+ tokens.forEach(o=>{if(!o.got&&o.z>.84&&o.z<.94&&o.lane===targetLane){o.got=true;gems++;totalCoins++;$('coins').textContent=totalCoins}});
+ obstacles=obstacles.filter(o=>o.z<1.1);tokens=tokens.filter(o=>o.z<1.1&&!o.got);$('mission').textContent=`Gems: ${gems}/20`;
+ if(gems>=20){wins++;$('wins').textContent=wins;panel('LEVEL COMPLETE! ✨','You collected 20 gems! The racing garage is now open.',`<button class="btn alt" onclick="garage()">UNLOCK RACING MODE 🏎️</button><button class="btn" onclick="startRun()">PLAY AGAIN</button>`)}
+ }else{lane+=(targetLane-lane)*.2;rivals.forEach(r=>{r.z+=.0026;if(r.z>1.05)r.z=.2});$('mission').textContent=`Race distance: ${Math.floor(t/3)} m`;if(t>1200){wins++;$('wins').textContent=wins;panel('RACE CHAMPION! 🏆','You crossed the finish line and beat the rival heroes!',`<button class="btn alt" onclick="garage()">RACE AGAIN</button><button class="btn" onclick="menu()">MAIN MENU</button>`)}}
+ draw();requestAnimationFrame(loop)}
+function changeLane(d){targetLane=Math.max(0,Math.min(2,targetLane+d))}
+function bind(id,fn){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn()})}
+bind('left',()=>changeLane(-1));bind('right',()=>changeLane(1));bind('jump',()=>{if(mode==='run')jump=100});bind('slide',()=>{if(mode==='run')slide=30});
+let sx=0;cv.addEventListener('pointerdown',e=>{sx=e.clientX});cv.addEventListener('pointerup',e=>{let dx=e.clientX-sx;if(Math.abs(dx)>25)changeLane(dx>0?1:-1)});
+window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')changeLane(-1);if(e.key==='ArrowRight')changeLane(1);if(e.key===' '||e.key==='ArrowUp')jump=100;if(e.key==='Shift')slide=30});
+$('adventure').onclick=startRun;$('racing').onclick=garage;draw();
+</script></body></html>
